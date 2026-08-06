@@ -4,19 +4,28 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import {
   defaultSettings,
   settingsSchema,
-  timezones,
+  themeOptions,
 } from '../schemas/settingsSchema'
 
-function FieldError({ message }) {
+const inputClassName =
+  'w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-h)] outline-none transition focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-bg)]'
+
+function FieldError({ id, message }) {
   if (!message) return null
   return (
-    <p className="mt-1 text-sm text-red-600 dark:text-red-400" role="alert">
+    <p
+      id={id}
+      className="mt-1 text-sm text-red-600 dark:text-red-400"
+      role="alert"
+    >
       {message}
     </p>
   )
 }
 
-function FormField({ label, htmlFor, error, children, hint }) {
+function FormField({ label, htmlFor, error, children }) {
+  const errorId = `${htmlFor}-error`
+
   return (
     <div className="space-y-1">
       <label
@@ -26,15 +35,19 @@ function FormField({ label, htmlFor, error, children, hint }) {
         {label}
       </label>
       {children}
-      {hint && !error && (
-        <p className="text-xs text-[var(--text)] opacity-80">{hint}</p>
-      )}
-      <FieldError message={error} />
+      <FieldError id={errorId} message={error} />
     </div>
   )
 }
 
-export default function SettingsForm() {
+export default function SettingsForm({
+  defaultValues = defaultSettings,
+  onSubmit,
+  title = 'Settings',
+  description = 'Update your profile and preferences.',
+  successMessage = 'Settings saved successfully.',
+  className = '',
+}) {
   const [savedData, setSavedData] = useState(null)
 
   const {
@@ -44,43 +57,67 @@ export default function SettingsForm() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm({
     resolver: zodResolver(settingsSchema),
-    defaultValues: defaultSettings,
+    defaultValues,
     mode: 'onBlur',
   })
 
-  const onSubmit = async (data) => {
-    await new Promise((resolve) => setTimeout(resolve, 600))
-    setSavedData(data)
+  const onFormSubmit = async (data) => {
+    const payload = { ...data }
+    delete payload.confirmPassword
+
+    if (onSubmit) {
+      await onSubmit(payload)
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 600))
+    }
+
+    setSavedData(payload)
   }
 
   const onReset = () => {
-    reset(defaultSettings)
+    reset(defaultValues)
     setSavedData(null)
   }
 
+  const fieldErrorProps = (fieldName) => {
+    const error = errors[fieldName]
+    const htmlFor = fieldName
+
+    return {
+      htmlFor,
+      error: error?.message,
+      errorId: `${htmlFor}-error`,
+      invalid: Boolean(error),
+    }
+  }
+
+  const fullNameField = fieldErrorProps('fullName')
+  const emailField = fieldErrorProps('email')
+  const passwordField = fieldErrorProps('password')
+  const confirmPasswordField = fieldErrorProps('confirmPassword')
+  const themeField = fieldErrorProps('theme')
+
   return (
-    <div className="mx-auto w-full max-w-xl px-6 py-10 text-left">
+    <div className={`mx-auto w-full max-w-xl px-6 py-10 text-left ${className}`}>
       <header className="mb-8">
         <h1 className="mb-2 text-left text-3xl font-medium tracking-tight text-[var(--text-h)]">
-          Settings
+          {title}
         </h1>
-        <p className="text-sm text-[var(--text)]">
-          Update your profile and preferences. All required fields are validated
-          on blur and submit.
-        </p>
+        <p className="text-sm text-[var(--text)]">{description}</p>
       </header>
 
       {savedData && (
         <div
           className="mb-6 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-200"
           role="status"
+          aria-live="polite"
         >
-          Settings saved successfully.
+          {successMessage}
         </div>
       )}
 
       <form
-        onSubmit={handleSubmit(onSubmit)}
+        onSubmit={handleSubmit(onFormSubmit)}
         noValidate
         className="space-y-6 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-6 shadow-[var(--shadow)]"
       >
@@ -90,79 +127,76 @@ export default function SettingsForm() {
           </legend>
 
           <FormField
-            label="Display name"
-            htmlFor="displayName"
-            error={errors.displayName?.message}
+            label="Full Name"
+            htmlFor={fullNameField.htmlFor}
+            error={fullNameField.error}
           >
             <input
-              id="displayName"
+              id={fullNameField.htmlFor}
               type="text"
               autoComplete="name"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-h)] outline-none transition focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-bg)]"
-              aria-invalid={errors.displayName ? 'true' : 'false'}
-              {...register('displayName')}
+              className={inputClassName}
+              aria-invalid={fullNameField.invalid}
+              aria-describedby={
+                fullNameField.error ? fullNameField.errorId : undefined
+              }
+              {...register('fullName')}
             />
           </FormField>
 
           <FormField
             label="Email"
-            htmlFor="email"
-            error={errors.email?.message}
+            htmlFor={emailField.htmlFor}
+            error={emailField.error}
           >
             <input
-              id="email"
+              id={emailField.htmlFor}
               type="email"
               autoComplete="email"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-h)] outline-none transition focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-bg)]"
-              aria-invalid={errors.email ? 'true' : 'false'}
+              className={inputClassName}
+              aria-invalid={emailField.invalid}
+              aria-describedby={
+                emailField.error ? emailField.errorId : undefined
+              }
               {...register('email')}
             />
           </FormField>
 
           <FormField
-            label="Username"
-            htmlFor="username"
-            error={errors.username?.message}
-            hint="Letters, numbers, and underscores only."
+            label="Password"
+            htmlFor={passwordField.htmlFor}
+            error={passwordField.error}
           >
             <input
-              id="username"
-              type="text"
-              autoComplete="username"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-h)] outline-none transition focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-bg)]"
-              aria-invalid={errors.username ? 'true' : 'false'}
-              {...register('username')}
+              id={passwordField.htmlFor}
+              type="password"
+              autoComplete="new-password"
+              className={inputClassName}
+              aria-invalid={passwordField.invalid}
+              aria-describedby={
+                passwordField.error ? passwordField.errorId : undefined
+              }
+              {...register('password')}
             />
           </FormField>
 
           <FormField
-            label="Bio"
-            htmlFor="bio"
-            error={errors.bio?.message}
-            hint="Optional. Up to 200 characters."
-          >
-            <textarea
-              id="bio"
-              rows={3}
-              className="w-full resize-y rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-h)] outline-none transition focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-bg)]"
-              aria-invalid={errors.bio ? 'true' : 'false'}
-              {...register('bio')}
-            />
-          </FormField>
-
-          <FormField
-            label="Website"
-            htmlFor="website"
-            error={errors.website?.message}
-            hint="Optional. Include https://"
+            label="Confirm Password"
+            htmlFor={confirmPasswordField.htmlFor}
+            error={confirmPasswordField.error}
           >
             <input
-              id="website"
-              type="url"
-              placeholder="https://example.com"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-h)] outline-none transition focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-bg)]"
-              aria-invalid={errors.website ? 'true' : 'false'}
-              {...register('website')}
+              id={confirmPasswordField.htmlFor}
+              type="password"
+              autoComplete="new-password"
+              className={inputClassName}
+              aria-invalid={confirmPasswordField.invalid}
+              aria-describedby={
+                confirmPasswordField.error
+                  ? confirmPasswordField.errorId
+                  : undefined
+              }
+              {...register('confirmPassword')}
             />
           </FormField>
         </fieldset>
@@ -173,63 +207,46 @@ export default function SettingsForm() {
           </legend>
 
           <FormField
-            label="Timezone"
-            htmlFor="timezone"
-            error={errors.timezone?.message}
+            label="Theme"
+            htmlFor={themeField.htmlFor}
+            error={themeField.error}
           >
             <select
-              id="timezone"
-              className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text-h)] outline-none transition focus:border-[var(--accent-border)] focus:ring-2 focus:ring-[var(--accent-bg)]"
-              aria-invalid={errors.timezone ? 'true' : 'false'}
-              {...register('timezone')}
+              id={themeField.htmlFor}
+              className={inputClassName}
+              aria-invalid={themeField.invalid}
+              aria-describedby={
+                themeField.error ? themeField.errorId : undefined
+              }
+              {...register('theme')}
             >
-              {timezones.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
+              {themeOptions.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
                 </option>
               ))}
             </select>
           </FormField>
 
-          <FormField label="Theme" htmlFor="theme-light" error={errors.theme?.message}>
-            <div className="flex flex-wrap gap-4 pt-1">
-              {[
-                { value: 'light', label: 'Light' },
-                { value: 'dark', label: 'Dark' },
-                { value: 'system', label: 'System' },
-              ].map(({ value, label }) => (
-                <label
-                  key={value}
-                  className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--text-h)]"
-                >
-                  <input
-                    id={`theme-${value}`}
-                    type="radio"
-                    value={value}
-                    className="accent-[var(--accent)]"
-                    {...register('theme')}
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-          </FormField>
-
           <div className="flex items-start gap-3">
             <input
-              id="emailNotifications"
+              id="enableNotifications"
               type="checkbox"
               className="mt-1 accent-[var(--accent)]"
-              {...register('emailNotifications')}
+              aria-describedby="enableNotifications-description"
+              {...register('enableNotifications')}
             />
             <div>
               <label
-                htmlFor="emailNotifications"
+                htmlFor="enableNotifications"
                 className="block text-sm font-medium text-[var(--text-h)]"
               >
-                Email notifications
+                Enable Notifications
               </label>
-              <p className="text-xs text-[var(--text)] opacity-80">
+              <p
+                id="enableNotifications-description"
+                className="text-xs text-[var(--text)] opacity-80"
+              >
                 Receive updates about activity on your account.
               </p>
             </div>
